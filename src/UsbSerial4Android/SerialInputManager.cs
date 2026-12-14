@@ -88,7 +88,7 @@ public sealed class SerialInputManager(CdcAcmSerialPort port, SerialDataHandler 
     {
         try
         {
-            Process.SetThreadPriority(ThreadPriority);
+            Android.OS.Process.SetThreadPriority(ThreadPriority);
             byte[] buffer = new byte[bufferSize];
             while (State == SerialInputState.Running)
             {

@@ -1,3 +1,4 @@
+using Android.Content;
 using Android.Hardware.Usb;
 
 namespace UsbSerial4Android;
