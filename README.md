@@ -59,7 +59,7 @@ CdcAcmDriver.FindAll(usbManager, d => d.VendorId == 0x1234 && d.ProductId == 0x0
 ## Releasing
 
 Publishing a GitHub release tagged `vX.Y.Z` builds, tests and packs that version and pushes it to NuGet
-(`Publish to NuGet` workflow, using the `NUGET_API_KEY` repository secret).
+(`Publish to NuGet` workflow, via NuGet trusted publishing).
 
 ## Building
 
