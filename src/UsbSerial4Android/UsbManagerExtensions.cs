@@ -1,5 +1,3 @@
-using Android.App;
-using Android.Content;
 using Android.Hardware.Usb;
 
 namespace UsbSerial4Android;
@@ -25,8 +23,9 @@ public static class UsbManagerExtensions
 
             // Android 14 rejects mutable PendingIntents with implicit intents, so name our package.
             using Intent intent = new Intent(action).SetPackage(context.PackageName)!;
-            // Mutable, so the system can add the device and EXTRA_PERMISSION_GRANTED.
-            using PendingIntent? pendingIntent = PendingIntent.GetBroadcast(context, 0, intent, PendingIntentFlags.Mutable);
+            // Mutable, so the system can add the device and EXTRA_PERMISSION_GRANTED. Mutable is the default before Android 12.
+            PendingIntentFlags flags = OperatingSystem.IsAndroidVersionAtLeast(31) ? PendingIntentFlags.Mutable : 0;
+            using PendingIntent? pendingIntent = PendingIntent.GetBroadcast(context, 0, intent, flags);
 
             using var filter = new IntentFilter(action);
             if (OperatingSystem.IsAndroidVersionAtLeast(33))
