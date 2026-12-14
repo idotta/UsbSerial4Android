@@ -70,3 +70,27 @@ dotnet test
 ```
 
 The protocol code (`CdcAcmProtocol`) has no Android dependencies and is unit-tested on plain `net10.0`.
+
+### Device tests
+
+`tests/UsbSerial4Android.DeviceTests` is an Android app that runs xUnit tests on a phone with a CDC ACM device
+attached (USB OTG). CI only builds it. Install it and run it with `am instrument`; accept the USB permission
+prompt on the phone:
+
+```sh
+dotnet build tests/UsbSerial4Android.DeviceTests -t:Install
+adb shell am instrument -w \
+  com.idotta.usbserial4android.devicetests/usbserial4android.devicetests.TestRunner
+```
+
+Options, each as `-e name value` before the component name:
+
+| Option | Default | |
+|---|---|---|
+| `vid`, `pid` | first CDC ACM device | Device to test, hex (`0x2E8A`) |
+| `port` | `0` | Port index on a composite device |
+| `baud` | `115200` | Baud rate |
+| `echo` | `false` | `true` runs the tests that need a device echoing back what it receives |
+| `xunit` | | Runner arguments, e.g. `"-trait Requires=None"` for the tests that need no device |
+
+Output is printed at the end of the run and streamed to logcat (`adb logcat -s UsbSerialTests`).

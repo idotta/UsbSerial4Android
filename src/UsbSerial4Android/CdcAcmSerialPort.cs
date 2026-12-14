@@ -236,6 +236,9 @@ public sealed class CdcAcmSerialPort : IDisposable
 
     public int ReadQueueBufferSize { get; private set; }
 
+    /// <summary>The read queue requests of the open connection.</summary>
+    internal IReadOnlyList<UsbRequest> ReadQueueRequests => _session?.ReadQueueRequests ?? [];
+
     /// <summary>
     /// Enables or resizes the read queue. While enabled, <see cref="Read"/> must use timeout 0 and a
     /// destination of at least <see cref="ReadQueueBufferSize"/> bytes.
@@ -558,6 +561,8 @@ public sealed class CdcAcmSerialPort : IDisposable
         public UsbRequest ReadRequest { get; } = readRequest;
 
         public bool IsClosed => _closed;
+
+        public IReadOnlyList<UsbRequest> ReadQueueRequests => _readQueue;
 
         public void FillReadQueue(int count, int bufferSize)
         {
