@@ -52,7 +52,9 @@ public sealed class TestRunner(IntPtr handle, JniHandleOwnership transfer) : Ins
     /// </summary>
     private void ProvideTestAssemblyFile()
     {
+#pragma warning disable IL3000 // xUnit reads this same value, so it is the name it looks for
         string location = typeof(TestRunner).Assembly.Location;
+#pragma warning restore IL3000
         Directory.SetCurrentDirectory(TargetContext!.CacheDir!.AbsolutePath);
         if (!File.Exists(location))
             File.WriteAllBytes(location, []);
