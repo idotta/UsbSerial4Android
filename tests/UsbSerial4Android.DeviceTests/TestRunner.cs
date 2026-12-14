@@ -25,6 +25,7 @@ public sealed class TestRunner(IntPtr handle, JniHandleOwnership transfer) : Ins
     {
         base.OnStart();
         TestOptions.Context = TargetContext!;
+        ProvideTestAssemblyFile();
         using var output = new LogcatWriter();
         int exitCode;
         try
@@ -42,6 +43,19 @@ public sealed class TestRunner(IntPtr handle, JniHandleOwnership transfer) : Ins
         using var results = new Bundle();
         results.PutString(ReportKeyStreamresult, output.ToString());
         Finish(exitCode == 0 ? Result.Ok : Result.Canceled, results);
+    }
+
+    /// <summary>
+    /// xUnit requires the test assembly to exist as a file. On Android it lives in the APK and its
+    /// <see cref="System.Reflection.Assembly.Location"/> is a bare file name, resolved against the current directory,
+    /// so an empty file stands in for it there. xUnit finds the tests by reflection on the loaded assembly.
+    /// </summary>
+    private void ProvideTestAssemblyFile()
+    {
+        string location = typeof(TestRunner).Assembly.Location;
+        Directory.SetCurrentDirectory(TargetContext!.CacheDir!.AbsolutePath);
+        if (!File.Exists(location))
+            File.WriteAllBytes(location, []);
     }
 
     /// <summary>Logs each line to logcat and keeps the whole text.</summary>
