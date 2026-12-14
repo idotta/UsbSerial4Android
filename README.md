@@ -94,3 +94,6 @@ Options, each as `-e name value` before the component name:
 | `xunit` | | Runner arguments, e.g. `"-trait Requires=None"` for the tests that need no device |
 
 Output is printed at the end of the run and streamed to logcat (`adb logcat -s UsbSerialTests`).
+
+The tests that need no USB device run on Android emulators (API 26 and 35) in the **Emulator tests** workflow:
+start it from the Actions tab. It also runs on pull requests that change `JniUsb.cs` or the device tests.
