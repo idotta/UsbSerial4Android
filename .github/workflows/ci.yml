@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - name: Install Android workload and SDK packages
+        run: |
+          dotnet workload install android
+          dotnet build src/UsbSerial4Android -t:InstallAndroidDependencies \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: Format
+        run: dotnet format UsbSerial4Android.slnx --verify-no-changes
+
+      - name: Build
+        run: dotnet build UsbSerial4Android.slnx -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+      - name: Test
+        run: dotnet test --solution UsbSerial4Android.slnx -c Release --no-build
+
+      - name: Pack
+        run: dotnet pack src/UsbSerial4Android -c Release --no-build -o artifacts -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: nuget
+          path: artifacts/*.nupkg

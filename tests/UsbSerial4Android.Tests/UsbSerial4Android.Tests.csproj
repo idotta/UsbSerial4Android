@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The library targets net10.0-android; its Android-free protocol code is compiled in here so it runs on any host. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\UsbSerial4Android\CdcAcmProtocol.cs" Link="Linked\CdcAcmProtocol.cs" />
+    <Compile Include="..\..\src\UsbSerial4Android\SerialTypes.cs" Link="Linked\SerialTypes.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

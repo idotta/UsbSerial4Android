@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/UsbSerial4Android/UsbSerial4Android.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/UsbSerial4Android.DeviceTests/UsbSerial4Android.DeviceTests.csproj" />
+    <Project Path="tests/UsbSerial4Android.Tests/UsbSerial4Android.Tests.csproj" />
+  </Folder>
+</Solution>
