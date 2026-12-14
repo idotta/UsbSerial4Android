@@ -38,10 +38,34 @@ jobs:
       - name: Test
         run: dotnet test --solution UsbSerial4Android.slnx -c Release --no-build
 
+      # Packs the way the publish workflow does: rebuilt without the device tests' InternalsVisibleTo.
       - name: Pack
-        run: dotnet pack src/UsbSerial4Android -c Release --no-build -o artifacts -p:AndroidSdkDirectory="$ANDROID_HOME"
+        run: |
+          dotnet pack src/UsbSerial4Android -c Release -o artifacts -p:Version=0.0.0-ci \
+            -p:ExposeInternalsToTests=false -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+      - name: Verify package contents
+        run: |
+          set -euo pipefail
+          nupkg=$(ls artifacts/*.nupkg)
+          snupkg=$(ls artifacts/*.snupkg)
+          contents=$(unzip -Z1 "$nupkg")
+          echo "$contents"
+          dll=$(grep -E '^lib/net10\.0-android[0-9.]*/UsbSerial4Android\.dll$' <<<"$contents") \
+            || { echo "missing assembly in $nupkg"; exit 1; }
+          for entry in README.md LICENSE "${dll%.dll}.xml"; do
+            grep -qx "$entry" <<<"$contents" || { echo "missing from package: $entry"; exit 1; }
+          done
+          unzip -Z1 "$snupkg" | grep -qx "${dll%.dll}.pdb" || { echo "missing pdb from symbol package"; exit 1; }
+
+          # The assembly is unsigned: a shipped InternalsVisibleTo would let any assembly named like the
+          # device tests reach internals.
+          unzip -p "$nupkg" "$dll" > "$RUNNER_TEMP/shipped.dll"
+          if grep -aq 'UsbSerial4Android.DeviceTests' "$RUNNER_TEMP/shipped.dll"; then
+            echo "InternalsVisibleTo leaked into the shipped assembly"; exit 1
+          fi
 
       - uses: actions/upload-artifact@v5
         with:
           name: nuget
-          path: artifacts/*.nupkg
+          path: artifacts/*
