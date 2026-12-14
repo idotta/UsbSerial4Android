@@ -58,9 +58,14 @@ CdcAcmDriver.FindAll(usbManager, d => d.VendorId == 0x1234 && d.ProductId == 0x0
 
 ## Building
 
+Needs the .NET 10 SDK, the Android workload, a JDK (17+) and the Android SDK. `InstallAndroidDependencies`
+downloads the JDK and Android SDK packages if they are missing:
+
 ```sh
 dotnet workload install android
-dotnet build
+dotnet build src/UsbSerial4Android -t:InstallAndroidDependencies \
+  -p:AndroidSdkDirectory="$HOME/Android/Sdk" -p:JavaSdkDirectory="$HOME/.jdk" -p:AcceptAndroidSDKLicenses=True
+dotnet build -p:AndroidSdkDirectory="$HOME/Android/Sdk" -p:JavaSdkDirectory="$HOME/.jdk"
 dotnet test
 ```
 

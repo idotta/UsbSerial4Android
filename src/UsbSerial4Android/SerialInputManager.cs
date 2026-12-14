@@ -45,7 +45,11 @@ public sealed class SerialInputManager(CdcAcmSerialPort port, SerialDataHandler 
     /// <summary>Read buffer size. 0 (default) uses the read endpoint's max packet size.</summary>
     public int ReadBufferSize { get; init; }
 
-    /// <summary>Read queue depth passed to <see cref="CdcAcmSerialPort.SetReadQueue"/>. 0 (default) disables it.</summary>
+    /// <summary>
+    /// Read queue depth passed to <see cref="CdcAcmSerialPort.SetReadQueue"/> on <see cref="Start"/>.
+    /// 0 (default) leaves the port's read queue as it is. A queue cannot be disabled while the port is open:
+    /// close it, call <c>SetReadQueue(0)</c>, then reopen.
+    /// </summary>
     public int ReadQueueBufferCount { get; init; }
 
     /// <summary>Starts the reader thread.</summary>

@@ -98,26 +98,18 @@ public sealed class CdcAcmSerialPort : IDisposable
         }
         if (Interlocked.CompareExchange(ref _session, session, null) is not null)
         {
-            session.Close();
+            session.Close(_readLock);
             throw new InvalidOperationException("Already open");
         }
 
-        try
-        {
-            SetReadQueue(ReadQueueBufferCount, ReadQueueBufferSize);
-        }
-        catch
-        {
-            Close();
-            throw;
-        }
+        SetReadQueue(ReadQueueBufferCount, ReadQueueBufferSize);
     }
 
     /// <summary>
     /// Closes the port and its <see cref="UsbDeviceConnection"/>, unblocking a pending <see cref="Read"/>.
     /// Does nothing if the port is not open.
     /// </summary>
-    public void Close() => Interlocked.Exchange(ref _session, null)?.Close();
+    public void Close() => Interlocked.Exchange(ref _session, null)?.Close(_readLock);
 
     /// <summary>Closes the port and releases its transfer buffers.</summary>
     public void Dispose()
@@ -251,6 +243,7 @@ public sealed class CdcAcmSerialPort : IDisposable
     /// <param name="bufferCount">Number of queued buffers, 0 to disable.</param>
     /// <param name="bufferSize">Size of each buffer, 0 for the read endpoint's max packet size.</param>
     /// <exception cref="InvalidOperationException">The port is open and the count would shrink or the size change.</exception>
+    /// <exception cref="IOException">The port is open and queueing failed. The port is closed.</exception>
     public void SetReadQueue(int bufferCount, int bufferSize = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bufferCount);
@@ -266,7 +259,16 @@ public sealed class CdcAcmSerialPort : IDisposable
                 ReadQueueBufferSize = maxPacketSize;
             if (ReadQueueBufferCount != 0 && bufferSize != ReadQueueBufferSize)
                 throw new InvalidOperationException("Cannot change bufferSize when port is open");
-            session.FillReadQueue(bufferCount, bufferSize);
+            try
+            {
+                session.FillReadQueue(bufferCount, bufferSize);
+            }
+            catch
+            {
+                // Requests queued before the failure would be reaped by reads that don't expect them.
+                Close();
+                throw;
+            }
         }
         ReadQueueBufferCount = bufferCount;
         ReadQueueBufferSize = bufferSize;
@@ -334,15 +336,20 @@ public sealed class CdcAcmSerialPort : IDisposable
         }
 
         UsbRequest response = session.Connection.RequestWait() ?? throw new IOException("Waiting for USB request failed");
-        ByteBuffer buffer = useQueue ? response.ClientData.JavaCast<ByteBuffer>()! : _readBuffer!;
+        ByteBuffer buffer;
+        if (useQueue)
+        {
+            session.OnQueuedRequestReaped();
+            buffer = response.ClientData.JavaCast<ByteBuffer>()!;
+        }
+        else
+        {
+            buffer = _readBuffer!;
+        }
         int read = buffer.Position();
         JniUsb.CopyFromDirect(buffer, destination[..read]);
         if (useQueue && !session.IsClosed)
-        {
-            buffer.Clear();
-            if (!response.Queue(buffer))
-                throw new IOException("Queueing USB request failed");
-        }
+            session.Requeue(response, buffer);
         if (read == 0) // connection lost, buffer too small, ...
             session.TestConnection(true);
         return read;
@@ -528,6 +535,7 @@ public sealed class CdcAcmSerialPort : IDisposable
     {
         private const int SerialStatePollMs = 500;
         private const int GetStatusTimeoutMs = 200;
+        private const int ReapTimeoutMs = 1000;
 
         private readonly List<UsbRequest> _readQueue = [];
         private readonly Lock _serialStateLock = new();
@@ -535,6 +543,9 @@ public sealed class CdcAcmSerialPort : IDisposable
         private volatile int _serialState;
         private volatile Exception? _serialStateError;
         private volatile bool _closed;
+
+        /// <summary>Read queue requests queued and not yet reaped by <c>requestWait</c>.</summary>
+        private int _queuedCount;
 
         public UsbDeviceConnection Connection { get; } = connection;
 
@@ -557,11 +568,20 @@ public sealed class CdcAcmSerialPort : IDisposable
                 if (!request.Initialize(Connection, ReadEndpoint))
                     throw new IOException("Could not initialize USB read request");
                 request.ClientData = buffer;
-                if (!request.Queue(buffer))
-                    throw new IOException("Queueing USB request failed");
                 _readQueue.Add(request);
+                Requeue(request, buffer);
             }
         }
+
+        public void Requeue(UsbRequest request, ByteBuffer buffer)
+        {
+            buffer.Clear();
+            if (!request.Queue(buffer))
+                throw new IOException("Queueing USB request failed");
+            Interlocked.Increment(ref _queuedCount);
+        }
+
+        public void OnQueuedRequestReaped() => Interlocked.Decrement(ref _queuedCount);
 
         /// <summary>Uses a GET_STATUS request, supported by all devices, to check the connection is still valid.</summary>
         public void TestConnection(bool full, string message = "USB get_status request failed")
@@ -636,7 +656,8 @@ public sealed class CdcAcmSerialPort : IDisposable
             }
         }
 
-        public void Close()
+        /// <param name="readLock">Held by <see cref="Read"/>; taken to wait for a cancelled read to return.</param>
+        public void Close(Lock readLock)
         {
             _closed = true;
             ReadRequest.Cancel();
@@ -647,6 +668,31 @@ public sealed class CdcAcmSerialPort : IDisposable
             lock (_serialStateLock)
                 serialStateThread = _serialStateThread;
             serialStateThread?.Join();
+
+            if (_readQueue.Count > 0)
+            {
+                // A queued request holds a JNI global reference to itself, and so its buffer, until requestWait
+                // reaps it; cancelling does not release it. A reader blocked in requestWait reaps one and returns.
+                lock (readLock)
+                {
+                    // A reader may have re-queued a request before it saw the port close.
+                    foreach (UsbRequest request in _readQueue)
+                        request.Cancel();
+                    while (Volatile.Read(ref _queuedCount) > 0)
+                    {
+                        try
+                        {
+                            Connection.RequestWait(ReapTimeoutMs);
+                        }
+                        catch (Java.Util.Concurrent.TimeoutException)
+                        {
+                            Log.Warn(Tag, $"{_queuedCount} cancelled read requests not completed");
+                            break;
+                        }
+                        Interlocked.Decrement(ref _queuedCount);
+                    }
+                }
+            }
 
             Connection.ReleaseInterface(controlInterface);
             if (dataInterface != controlInterface)
