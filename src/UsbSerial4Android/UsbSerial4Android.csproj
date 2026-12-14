@@ -5,6 +5,12 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsTrimmable>true</IsTrimmable>
 
+    <!-- The device tests need internals. Released builds must not ship the attribute: the assembly is unsigned,
+         so any assembly can assume that name and reach internals. `dotnet pack` turns it off before compiling;
+         RefuseToPackWithInternalsExposed stops the pack paths that compile first. -->
+    <ExposeInternalsToTests Condition="'$(ExposeInternalsToTests)' == ''">true</ExposeInternalsToTests>
+    <ExposeInternalsToTests Condition="'$(_IsPacking)' == 'true' Or '$(GeneratePackageOnBuild)' == 'true'">false</ExposeInternalsToTests>
+
     <PackageId>IDotta.Android.UsbSerial</PackageId>
     <Version>0.1.0</Version>
     <Title>UsbSerial4Android</Title>
@@ -18,9 +24,13 @@
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(ExposeInternalsToTests)' == 'true'">
     <InternalsVisibleTo Include="UsbSerial4Android.DeviceTests" />
   </ItemGroup>
 
@@ -28,4 +38,8 @@
     <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <Target Name="RefuseToPackWithInternalsExposed" BeforeTargets="Pack;GenerateNuspec" Condition="'$(ExposeInternalsToTests)' == 'true'">
+    <Error Code="USB0001" Text="Refusing to pack: ExposeInternalsToTests is 'true', so the package would ship InternalsVisibleTo for the device tests in an unsigned assembly. Pass -p:ExposeInternalsToTests=false to pack." />
+  </Target>
 </Project>

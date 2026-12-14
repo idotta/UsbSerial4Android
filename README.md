@@ -56,6 +56,11 @@ CdcAcmDriver.FindAll(usbManager, d => d.VendorId == 0x1234 && d.ProductId == 0x0
 - Transfers reuse JNI arrays and direct buffers, so steady-state reads and writes do not allocate.
 - One thread may read while others write, change control lines or close the port.
 
+## Releasing
+
+Publishing a GitHub release tagged `vX.Y.Z` builds, tests and packs that version and pushes it to NuGet
+(`Publish to NuGet` workflow, via NuGet trusted publishing).
+
 ## Building
 
 Needs the .NET 10 SDK, the Android workload, a JDK (17+) and the Android SDK. `InstallAndroidDependencies`

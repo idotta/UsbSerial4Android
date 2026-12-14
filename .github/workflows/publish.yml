@@ -1,0 +1,76 @@
+name: Publish to NuGet
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - name: Resolve and validate version
+        run: |
+          version="${GITHUB_REF#refs/tags/v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.]+)?$'; then
+            echo "::error::Release tag '$GITHUB_REF' does not resolve to a valid SemVer version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install Android workload and SDK packages
+        run: |
+          dotnet workload install android
+          dotnet build src/UsbSerial4Android -t:InstallAndroidDependencies \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: Build
+        run: dotnet build UsbSerial4Android.slnx -c Release -p:Version="$VERSION" -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+      - name: Test
+        run: dotnet test --solution UsbSerial4Android.slnx -c Release --no-build
+
+      - name: Pack
+        run: |
+          dotnet pack src/UsbSerial4Android -c Release -o . -p:Version="$VERSION" -p:PackageVersion="$VERSION" \
+            -p:ExposeInternalsToTests=false -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: '*.nupkg'
+
+      # Trusted publishing: exchanges this job's OIDC token for a short-lived API key. Needs the nuget.org
+      # policy for idotta/UsbSerial4Android, workflow publish.yml.
+      - name: NuGet login
+        id: nuget
+        uses: NuGet/login@v1
+        with:
+          user: idotta
+
+      - name: Push package to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+
+      - name: Push symbols to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "*.snupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
