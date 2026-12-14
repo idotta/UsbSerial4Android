@@ -46,7 +46,7 @@ jobs:
 
       - name: Build test app
         run: |
-          dotnet build tests/UsbSerial4Android.DeviceTests -c Debug -o out \
+          dotnet build tests/UsbSerial4Android.DeviceTests -c Debug \
             -p:AndroidSdkDirectory="$ANDROID_HOME" -p:EmbedAssembliesIntoApk=true
 
       - name: Run tests
@@ -57,7 +57,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            adb install -r out/com.idotta.usbserial4android.devicetests-Signed.apk
+            adb install -r tests/UsbSerial4Android.DeviceTests/bin/Debug/net10.0-android/com.idotta.usbserial4android.devicetests-Signed.apk
             adb shell "am instrument -w -e xunit '-trait Requires=None' com.idotta.usbserial4android.devicetests/usbserial4android.devicetests.TestRunner" | tee instrument.log
             adb logcat -d > logcat.txt
             grep -q 'exit code 0' instrument.log
