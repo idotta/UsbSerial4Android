@@ -1,34 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<PropertyGroup>
-		<TargetFramework>net8.0-android</TargetFramework>
-		<SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
-		<Nullable>enable</Nullable>
-		<ImplicitUsings>enable</ImplicitUsings>
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsTrimmable>true</IsTrimmable>
 
-		<PackageId>IDotta.Android.UsbSerial</PackageId>
-		<Version>0.0.2</Version>
-		<Title>UsbSerial4Android</Title>
-		<Product>UsbSerial4Android</Product>
-		<Authors>Iúri Dotta</Authors>
-		<Description>A .NET library for serial usb in Android</Description>
-		<PackageProjectUrl>https://github.com/idotta/android-serial-dotnet</PackageProjectUrl>
-		<PackageTags>android;serial;usb;csharp</PackageTags>
-		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<RepositoryUrl>https://github.com/idotta/android-serial-dotnet</RepositoryUrl>
-		<Copyright>MIT</Copyright>
-		<Company>Dotta IT Solutions</Company>
-		<!--<PackageIcon></PackageIcon>-->
-		<PackageLicenseFile>LICENSE</PackageLicenseFile>
-	</PropertyGroup>
+    <PackageId>IDotta.Android.UsbSerial</PackageId>
+    <Version>0.1.0</Version>
+    <Title>UsbSerial4Android</Title>
+    <Product>UsbSerial4Android</Product>
+    <Authors>Iúri Dotta</Authors>
+    <Company>Dotta IT Solutions</Company>
+    <Description>USB CDC ACM serial port driver for .NET for Android, ported from mik3y/usb-serial-for-android.</Description>
+    <PackageTags>android;serial;usb;cdc;acm</PackageTags>
+    <PackageProjectUrl>https://github.com/idotta/UsbSerial4Android</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/idotta/UsbSerial4Android</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+  </PropertyGroup>
 
-	<ItemGroup>
-		<None Include="..\..\LICENSE">
-			<Pack>True</Pack>
-			<PackagePath>\</PackagePath>
-		</None>
-		<None Include="..\..\README.md">
-			<Pack>True</Pack>
-			<PackagePath>\</PackagePath>
-		</None>
-	</ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 </Project>
